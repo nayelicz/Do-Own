@@ -30,6 +30,7 @@ import {
   SectionHeading,
 } from "@/components/ui/primitives";
 import { useDemo } from "@/providers/demo-provider";
+import { useWallet } from "@/providers/wallet-provider";
 import { lessons } from "@/data/mock-data";
 import { categoryLabels } from "@/lib/labels";
 import { validDecisions } from "@/lib/periods";
@@ -37,6 +38,7 @@ import { handleCompletarLeccion } from "@/lib/integrations";
 
 export function LearnScreen() {
   const { data, completeLesson, notify } = useDemo();
+  const { completeLessonOnContract } = useWallet();
   const dialog = useRef<HTMLDialogElement>(null);
   const [activeId, setActiveId] = useState(lessons[0].id);
   const lesson = lessons.find((l) => l.id === activeId) ?? lessons[0];
@@ -86,6 +88,8 @@ export function LearnScreen() {
     // TODO(BACKEND): validate all answers before awarding the real completion.
     const repeat = isDone(lesson.id);
     completeLesson(lesson.id);
+    // Contrato Soroban: registra la microlección una sola vez por usuario.
+    if (!repeat) completeLessonOnContract(lesson.id);
     setSummary({
       firstTryCorrect: firstTry.filter(Boolean).length,
       total: lessonQuestions.length,

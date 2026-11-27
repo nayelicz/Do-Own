@@ -18,7 +18,7 @@
 | Activo DOWN y tesorería | [DOWN](https://stellar.expert/explorer/testnet/asset/DOWN-GA6WNG33B7IPAAWXR4ZZ5Y5VOZRMHGDBDOLT2R575PTCSYVSO4OGOKF5) · [Tesorería](https://stellar.expert/explorer/testnet/account/GAUR5HX7W4SVUM5LWLF5EARTEZF72SSWQBBPFZ7CCAYFWW6T32QKLY7B) |
 | Código de la integración | [`frontend/src/lib/stellar/`](../../frontend/src/lib/stellar/) y [`frontend/src/app/api/stellar/`](../../frontend/src/app/api/stellar/) |
 
-Tecnología declarada en el Entregable 3: **opción B — solución existente del ecosistema** (capacidades nativas de Stellar: memo hash y reservas patrocinadas, sin contrato Soroban propio). Esta semana quedó integrada en el front y funcionando en testnet.
+Tecnología declarada en el Entregable 3: **opción B — solución existente del ecosistema** (capacidades nativas de Stellar: memo hash y reservas patrocinadas, sin contrato Soroban propio). **Actualización:** después se agregó un contrato Soroban propio en mainnet; ver [CONTRATO_MAINNET.md](../tecnica/CONTRATO_MAINNET.md). Esta semana quedó integrada en el front y funcionando en testnet.
 
 ## Qué se construyó esta semana
 

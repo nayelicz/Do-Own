@@ -23,6 +23,7 @@ import {
   cn,
 } from "@/components/ui/primitives";
 import { useDemo } from "@/providers/demo-provider";
+import { useWallet } from "@/providers/wallet-provider";
 import { photoFingerprint } from "@/lib/duplicates";
 import {
   deleteEvidence,
@@ -63,6 +64,7 @@ const emotions = emotionOptions;
 export function RegisterScreen() {
   const router = useRouter();
   const { saveDecision, notify, live } = useDemo();
+  const { anchorDecision } = useWallet();
   const [item, setItem] = useState("");
   const [itemError, setItemError] = useState("");
   const [amount, setAmount] = useState("");
@@ -175,6 +177,19 @@ export function RegisterScreen() {
     // DEMO(UI): mark steps in memory, never claim these were saved on a server.
     // TODO(BACKEND): await success, handle errors/loading and only then navigate.
     const result = saveDecision({ ...input, photoHash });
+    // Contrato Soroban: ancla solo la huella (hash) del registro, nunca su contenido.
+    if (!result.rewarded && result.reason) {
+      /* registro repetido: no se ancla de nuevo */
+    } else {
+      anchorDecision(result.id, {
+        item: input.item,
+        amount: input.amount,
+        currency: input.currency,
+        category: input.category,
+        emotion: input.emotion,
+        photoHash: photoHash ?? null,
+      });
+    }
     try {
       window.localStorage.removeItem(DRAFT_KEY);
     } catch {

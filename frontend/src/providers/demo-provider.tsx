@@ -31,6 +31,7 @@ interface DemoContextValue {
   saveDecision: (input: DecisionInput) => {
     rewarded: boolean;
     reason?: string;
+    id: string;
   };
   /** Attach, replace (file) or remove (null) the evidence photo of a record. */
   setEvidence: (recordId: string, file: File | null) => Promise<void>;
@@ -207,7 +208,9 @@ export function DemoProvider({
               },
             ],
       }));
-      return reason ? { rewarded: false, reason } : { rewarded: true };
+      return reason
+        ? { rewarded: false, reason, id }
+        : { rewarded: true, id };
     },
     [state.decisions],
   );

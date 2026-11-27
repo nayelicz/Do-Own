@@ -18,10 +18,19 @@ import type {
   WalletPayment,
 } from "@/lib/stellar/client";
 import type { DecisionRecord } from "@/types/do-own";
+import type {
+  ContractAction,
+  ContractReceipt,
+  PublicContractConfig,
+} from "@/lib/contract/config";
+import { isoWeekId, todayKey } from "@/lib/periods";
 
 const wallet = () => import("@/lib/stellar/client");
 const SEALS_KEY = "do-own.seals.v1";
 const REWARDS_KEY = "do-own.rewards.v1";
+const CONTRACT_KEY = "do-own.contract.v1";
+const CONTRACT_USER_KEY = "do-own.contract.user.v1";
+const contractLib = () => import("@/lib/contract/client");
 
 export type WalletStatus =
   | "loading" // reading config
@@ -50,6 +59,12 @@ interface WalletContextValue {
   refresh: () => Promise<void>;
   backupSecret: () => string | null;
   restore: (secret: string) => Promise<void>;
+  /** Contrato Soroban (mainnet): configuración, comprobantes y llamadas. */
+  contract: PublicContractConfig | null;
+  contractReceipts: ContractReceipt[];
+  contractError: string;
+  anchorDecision: (id: string, content: Record<string, unknown>) => void;
+  completeLessonOnContract: (lessonId: string) => void;
 }
 
 const WalletContext = createContext<WalletContextValue | null>(null);
@@ -89,6 +104,59 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [onboardingTx, setOnboardingTx] = useState<string | null>(null);
   const pending = useRef<Promise<string | null> | null>(null);
+  const [contract, setContract] = useState<PublicContractConfig | null>(null);
+  const [contractReceipts, setContractReceipts] = useState<ContractReceipt[]>([]);
+  const [contractError, setContractError] = useState("");
+  const contractUser = useRef<Promise<void> | null>(null);
+
+  useEffect(() => {
+    void contractLib().then(async (lib) => {
+      setContractReceipts(readJson(CONTRACT_KEY, []));
+      setContract(await lib.fetchContractConfig());
+    });
+  }, []);
+
+  /** Llama al contrato sin bloquear la experiencia: si falla, la app sigue
+   * funcionando y el error se muestra en "Mi cuenta". */
+  const runContract = useCallback(
+    async (key: string, action: ContractAction, payload: Record<string, unknown>) => {
+      if (!contract?.enabled) return;
+      const lib = await contractLib();
+      const save = (receipt: ContractReceipt) =>
+        setContractReceipts((current) => {
+          const next = [receipt, ...current].slice(0, 30);
+          writeJson(CONTRACT_KEY, next);
+          return next;
+        });
+      try {
+        // Toda acción exige que el usuario esté dado de alta en el contrato.
+        if (action !== "registrar" && readJson<string | null>(CONTRACT_USER_KEY, null) !== key) {
+          contractUser.current ??= (async () => {
+            try {
+              save(await lib.callContract("registrar", { usuario: key }));
+            } catch (e) {
+              if (!(e instanceof Error && lib.ALREADY_DONE.includes(e.message))) throw e;
+            }
+            writeJson(CONTRACT_USER_KEY, key);
+          })().finally(() => {
+            contractUser.current = null;
+          });
+          await contractUser.current;
+        }
+        save(await lib.callContract(action, { usuario: key, ...payload }));
+        if (action === "registrar") writeJson(CONTRACT_USER_KEY, key);
+        setContractError("");
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        if (lib.ALREADY_DONE.includes(message)) {
+          if (action === "registrar") writeJson(CONTRACT_USER_KEY, key);
+          return;
+        }
+        setContractError(`${action}: ${message}`);
+      }
+    },
+    [contract],
+  );
 
   const refreshFor = useCallback(
     async (key: string, cfg: PublicStellarConfig) => {
@@ -154,6 +222,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         setPublicKey(key);
         const hash = await lib.onboard(w);
         if (hash) setOnboardingTx(hash);
+        void runContract(key, "registrar", {});
         await refreshFor(key, config);
         setStatus("ready");
         return key;
@@ -170,7 +239,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       }
     })();
     return pending.current;
-  }, [config, publicKey, refreshFor, status, stored]);
+  }, [config, publicKey, refreshFor, runContract, status, stored]);
 
   const claim = useCallback(
     async (rewardId: string) => {
@@ -178,6 +247,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       if (!key || !config) throw new Error("Tu cuenta no está lista todavía.");
       const lib = await wallet();
       const result = await lib.claimReward(key, rewardId);
+      void contractLib().then((c) =>
+        runContract(key, "reclamar_recompensa", {
+          id: rewardId,
+          monto: c.rewardUnits(rewardId),
+        }),
+      );
       setRewardReceipts((current) => {
         const next = { ...current, [rewardId]: result };
         writeJson(REWARDS_KEY, next);
@@ -186,7 +261,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       await refreshFor(key, config);
       return result;
     },
-    [config, ensureAccount, refreshFor],
+    [config, ensureAccount, refreshFor, runContract],
   );
 
   const transfer = useCallback(
@@ -210,6 +285,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const sealed = await lib.commitRecords(records);
       const root = await lib.merkleRoot(sealed.map((s) => s.commitment));
       const result = await lib.anchorRoot(stored, root);
+      void runContract(key, "sellar_semana", {
+        semana: isoWeekId(todayKey()),
+        raiz: root,
+      });
       const receipt: SealReceipt = {
         root,
         transactionHash: result.transactionHash,
@@ -225,7 +304,29 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       });
       return receipt;
     },
-    [ensureAccount, stored],
+    [ensureAccount, runContract, stored],
+  );
+
+  const anchorDecision = useCallback(
+    (id: string, content: Record<string, unknown>) => {
+      void (async () => {
+        const key = await ensureAccount();
+        if (!key) return;
+        const hash = await (await contractLib()).decisionHash(id, content);
+        await runContract(key, "anclar_registro", { hash });
+      })();
+    },
+    [ensureAccount, runContract],
+  );
+
+  const completeLessonOnContract = useCallback(
+    (lessonId: string) => {
+      void (async () => {
+        const key = await ensureAccount();
+        if (key) await runContract(key, "completar_leccion", { leccion: lessonId });
+      })();
+    },
+    [ensureAccount, runContract],
   );
 
   const refresh = useCallback(async () => {
@@ -269,6 +370,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         refresh,
         backupSecret,
         restore,
+        contract,
+        contractReceipts,
+        contractError,
+        anchorDecision,
+        completeLessonOnContract,
       }}
     >
       {children}

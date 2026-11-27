@@ -29,6 +29,7 @@ import {
   SectionHeading,
 } from "@/components/ui/primitives";
 import { InstallCard } from "@/components/ui/install-card";
+import { ContractActivity } from "./contract-activity";
 import { useDemo } from "@/providers/demo-provider";
 import { formatDown, useWallet } from "@/providers/wallet-provider";
 import { explorerAccount, explorerTx } from "@/lib/stellar/config";
@@ -415,6 +416,8 @@ export function WalletAccount() {
             </div>
           )}
         </section>
+
+        <ContractActivity />
 
         {!ready && (
           <Card className="transfer-card">

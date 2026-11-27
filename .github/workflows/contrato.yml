@@ -1,0 +1,51 @@
+name: Contrato Soroban
+
+# Compila y prueba el contrato de contracts/do-own y guarda el WASM en
+# frontend/public/contracts/do_own.wasm para que la app lo despliegue desde
+# /api/contrato/admin?action=deploy.
+on:
+  push:
+    paths:
+      - "contracts/**"
+      - ".github/workflows/contrato.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts/do-own
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Rust con target wasm32v1-none
+        run: |
+          rustup update stable
+          rustup target add wasm32v1-none
+
+      - name: Pruebas del contrato
+        run: cargo test
+
+      - name: Compilar WASM
+        run: cargo build --target wasm32v1-none --release
+
+      - name: Guardar WASM en la app
+        working-directory: .
+        run: |
+          mkdir -p frontend/public/contracts
+          cp contracts/do-own/target/wasm32v1-none/release/do_own.wasm frontend/public/contracts/do_own.wasm
+          ls -l frontend/public/contracts/do_own.wasm
+          sha256sum frontend/public/contracts/do_own.wasm
+          if git diff --quiet --exit-code -- frontend/public/contracts/do_own.wasm && git ls-files --error-unmatch frontend/public/contracts/do_own.wasm >/dev/null 2>&1; then
+            echo "El WASM no cambió."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/public/contracts/do_own.wasm
+          git commit -m "Compilar contrato Soroban (WASM)"
+          git push

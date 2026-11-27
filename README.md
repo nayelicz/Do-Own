@@ -128,7 +128,7 @@ npm run build
 npm start
 ```
 
-Demo: [do-own.vercel.app](https://do-own.vercel.app). Mapa del frontend: [FRONTEND.md](docs/tecnica/FRONTEND.md). Conexión con backend y Stellar: [INTEGRACION.md](docs/tecnica/INTEGRACION.md). Contexto del proyecto y equipo: [PROYECTO.md](docs/PROYECTO.md).
+Demo: [do-own.vercel.app](https://do-own.vercel.app). Mapa del frontend: [FRONTEND.md](docs/tecnica/FRONTEND.md). Conexión con backend y Stellar: [INTEGRACION.md](docs/tecnica/INTEGRACION.md). Contrato Soroban en mainnet: [CONTRATO_MAINNET.md](docs/tecnica/CONTRATO_MAINNET.md). Contexto del proyecto y equipo: [PROYECTO.md](docs/PROYECTO.md).
 
 ## Wallet y Stellar Testnet — Semana 4
 
