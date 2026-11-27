@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   turbopack: { root: import.meta.dirname },
+  // El panel de administración lee el WASM del contrato directo del disco.
+  outputFileTracingIncludes: {
+    "/api/contrato/admin": ["./public/contracts/do_own.wasm"],
+  },
   async headers() {
     return [
       {
