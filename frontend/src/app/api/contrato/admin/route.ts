@@ -29,6 +29,7 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({ error: "Usa action=status o action=deploy." }, { status: 400 });
   } catch (error) {
-    return failContract(error);
+    // Solo el panel de administración (protegido con token) muestra el detalle técnico.
+    return failContract(error, true);
   }
 }

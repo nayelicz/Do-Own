@@ -27,6 +27,7 @@ export class ContractApiError extends Error {
   constructor(
     message: string,
     public status = 400,
+    public detail?: string,
   ) {
     super(message);
   }
@@ -84,13 +85,18 @@ async function submit(
   try {
     prepared = await server.prepareTransaction(tx);
   } catch (e) {
-    throw new ContractApiError(simulationMessage(e), 409);
+    const raw = e instanceof Error ? e.message : String(e);
+    throw new ContractApiError(simulationMessage(e), 409, raw.slice(0, 1500));
   }
   prepared.sign(admin);
 
   const sent = await server.sendTransaction(prepared);
   if (sent.status === "ERROR")
-    throw new ContractApiError("La red rechazó la transacción.", 502);
+    throw new ContractApiError(
+      "La red rechazó la transacción.",
+      502,
+      sent.errorResult?.toXDR("base64"),
+    );
 
   const result = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS)
