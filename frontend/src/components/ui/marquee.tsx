@@ -5,91 +5,82 @@ import { motion, useReducedMotion } from "motion/react";
 
 interface MarqueeProps {
   items: string[];
-  /** Segundos que tarda en recorrer una vuelta (velocidad de la cinta). */
+  /** Segundos que tarda en recorrer su propio ancho (velocidad de la cinta). */
   duration?: number;
   /**
-   * Segundos de espera entre pasadas. Si se indica, los mensajes entran por
-   * la derecha, salen todos por la izquierda, la cinta queda vacía ese tiempo
-   * y vuelven a pasar. Sin este valor la cinta corre sin parar.
+   * Cuántos mensajes deben salir por la izquierda antes de que el siguiente
+   * bloque empiece a entrar por la derecha. Entre bloques queda un espacio,
+   * pero la barra nunca se vacía. Sin este valor los bloques van pegados.
    */
-  pausa?: number;
+  entradaTras?: number;
 }
 
 /** Cinta animada al estilo de la página de Ship It. */
-export function Marquee({ items, duration = 24, pausa }: MarqueeProps) {
+export function Marquee({ items, duration = 24, entradaTras }: MarqueeProps) {
   // Respeta a quien pidió "reducir movimiento" en su sistema operativo.
   const reduceMotion = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ box: number; track: number } | null>(null);
+  const block = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ block: number; gap: number } | null>(null);
 
-  // Con pausa necesitamos medir: la cinta debe empezar fuera, a la derecha,
-  // y terminar fuera, a la izquierda.
+  // Mide el bloque y calcula el espacio entre bloques: el siguiente aparece
+  // en el borde derecho justo cuando solo quedan a la vista los mensajes que
+  // siguen después de los primeros `entradaTras`.
   useLayoutEffect(() => {
-    if (pausa === undefined || !box.current || !track.current) return;
-    const measure = () =>
-      setSize({ box: box.current!.offsetWidth, track: track.current!.scrollWidth });
+    if (!box.current || !block.current) return;
+    const measure = () => {
+      const blockEl = block.current!;
+      const children = Array.from(blockEl.children) as HTMLElement[];
+      // children[0] es la estrella inicial; después vienen los mensajes.
+      const messages = children.slice(1);
+      const tail =
+        entradaTras === undefined
+          ? 0
+          : messages.slice(entradaTras).reduce((sum, el) => sum + el.offsetWidth, 0);
+      const gap =
+        entradaTras === undefined ? 0 : Math.max(box.current!.offsetWidth - tail, 24);
+      setSize({ block: blockEl.offsetWidth, gap });
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box.current);
     return () => observer.disconnect();
-  }, [pausa, items]);
+  }, [items, entradaTras]);
 
-  const label = items.join(", ");
-  const content = (list: string[]) =>
-    list.map((item, i) => (
-      <span className="marquee-item" key={i}>
-        {item}
+  const renderBlock = (copy: number) => (
+    <div className="marquee-block" ref={copy === 0 ? block : undefined} key={copy}>
+      {/* Cada bloque abre con una estrella, igual a las que separan los mensajes. */}
+      <span className="marquee-item marquee-lead">
         <span className="marquee-star">★</span>
       </span>
-    ));
+      {items.map((item, i) => (
+        <span className="marquee-item" key={i}>
+          {item}
+          <span className="marquee-star">★</span>
+        </span>
+      ))}
+    </div>
+  );
 
-  // --- Con pausa: una sola pasada completa, espera y repite ---
-  if (pausa !== undefined) {
-    // Misma velocidad que la versión continua: recorre su propio ancho en
-    // `duration` segundos, más lo que mide la caja para entrar desde fuera.
-    const seconds = size ? (duration * (size.box + size.track)) / size.track : duration;
-    return (
-      <div className="marquee" aria-label={label} ref={box}>
-        <motion.div
-          key={size ? `${size.box}-${size.track}` : "midiendo"}
-          ref={track}
-          className="marquee-track"
-          aria-hidden="true"
-          style={{ visibility: size ? "visible" : "hidden" }}
-          initial={{ x: size?.box ?? 0 }}
-          animate={
-            size && !reduceMotion
-              ? { x: [size.box, -size.track] }
-              : { x: reduceMotion ? 0 : size?.box ?? 0 }
-          }
-          transition={{
-            duration: seconds,
-            ease: "linear",
-            repeat: Infinity,
-            repeatDelay: pausa,
-          }}
-        >
-          {/* La pasada abre con una estrella, igual a las que separan los mensajes. */}
-          <span className="marquee-item marquee-lead">
-            <span className="marquee-star">★</span>
-          </span>
-          {content(items)}
-        </motion.div>
-      </div>
-    );
-  }
+  // Un ciclo = un bloque + su espacio. Se mueve exactamente un ciclo: al
+  // terminar, el bloque siguiente queda donde empezó el primero y el salto
+  // no se nota.
+  const cycle = size ? size.block + size.gap : 0;
+  const seconds = size ? (duration * cycle) / size.block : duration;
 
-  // --- Sin pausa: la lista se pinta dos veces y se mueve de 0 a -50 % ---
   return (
-    <div className="marquee" aria-label={label}>
+    <div className="marquee" aria-label={items.join(", ")} ref={box}>
       <motion.div
+        key={cycle}
         className="marquee-track"
         aria-hidden="true"
-        animate={reduceMotion ? undefined : { x: ["0%", "-50%"] }}
-        transition={{ duration, ease: "linear", repeat: Infinity }}
+        style={{ gap: size?.gap ?? 0, visibility: size ? "visible" : "hidden" }}
+        animate={size && !reduceMotion ? { x: [0, -cycle] } : undefined}
+        transition={{ duration: seconds, ease: "linear", repeat: Infinity }}
       >
-        {content([...items, ...items])}
+        {renderBlock(0)}
+        {renderBlock(1)}
+        {renderBlock(2)}
       </motion.div>
     </div>
   );

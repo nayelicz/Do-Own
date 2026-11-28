@@ -4835,6 +4835,10 @@ button:disabled {
   text-transform: uppercase;
   white-space: nowrap;
 }
+.marquee-block {
+  display: flex;
+  flex-shrink: 0;
+}
 .marquee-star {
   color: #fde047;
 }
