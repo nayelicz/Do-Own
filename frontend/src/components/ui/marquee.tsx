@@ -70,6 +70,10 @@ export function Marquee({ items, duration = 24, pausa }: MarqueeProps) {
             repeatDelay: pausa,
           }}
         >
+          {/* La pasada abre con una estrella, igual a las que separan los mensajes. */}
+          <span className="marquee-item marquee-lead">
+            <span className="marquee-star">★</span>
+          </span>
           {content(items)}
         </motion.div>
       </div>

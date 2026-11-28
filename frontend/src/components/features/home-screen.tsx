@@ -73,7 +73,7 @@ export function HomeScreen() {
           "Celebra tu racha",
           "Gana DOWN",
         ]}
-        pausa={5}
+        pausa={3}
         duration={12}
       />
       <div className="desktop-page-heading">
