@@ -108,6 +108,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [contractReceipts, setContractReceipts] = useState<ContractReceipt[]>([]);
   const [contractError, setContractError] = useState("");
   const contractUser = useRef<Promise<void> | null>(null);
+  const contractQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     void contractLib().then(async (lib) => {
@@ -118,7 +119,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   /** Llama al contrato sin bloquear la experiencia: si falla, la app sigue
    * funcionando y el error se muestra en "Mi cuenta". */
-  const runContract = useCallback(
+  const runContractNow = useCallback(
     async (key: string, action: ContractAction, payload: Record<string, unknown>) => {
       if (!contract?.enabled) return;
       const lib = await contractLib();
@@ -156,6 +157,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       }
     },
     [contract],
+  );
+
+  const runContract = useCallback(
+    (key: string, action: ContractAction, payload: Record<string, unknown>) => {
+      // Las llamadas salen de una sola cuenta administradora: se envían una
+      // por una para que no choquen por el número de secuencia.
+      const task = contractQueue.current.then(() => runContractNow(key, action, payload));
+      contractQueue.current = task.catch(() => undefined);
+      return task;
+    },
+    [runContractNow],
   );
 
   const refreshFor = useCallback(

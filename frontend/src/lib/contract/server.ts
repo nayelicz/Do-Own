@@ -70,41 +70,47 @@ function ready() {
   return { ...s, admin: s.admin, server: new rpc.Server(s.rpcUrl) };
 }
 
-/** Simula, prepara (recursos + comisión), firma, envía y espera la confirmación. */
+/** Simula, prepara (recursos + comisión), firma, envía y espera la confirmación.
+ * Si la red rechaza por número de secuencia (otra llamada salió al mismo
+ * tiempo), lo vuelve a intentar con la secuencia nueva. */
 async function submit(
   op: xdr.Operation,
 ): Promise<{ transactionHash: string; returnValue?: xdr.ScVal }> {
   const { server, admin, passphrase } = ready();
-  const source = await server.getAccount(admin.publicKey());
-  const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: passphrase })
-    .addOperation(op)
-    .setTimeout(60)
-    .build();
+  for (let attempt = 1; ; attempt++) {
+    const source = await server.getAccount(admin.publicKey());
+    const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: passphrase })
+      .addOperation(op)
+      .setTimeout(60)
+      .build();
 
-  let prepared;
-  try {
-    prepared = await server.prepareTransaction(tx);
-  } catch (e) {
-    const raw = e instanceof Error ? e.message : String(e);
-    throw new ContractApiError(simulationMessage(e), 409, raw.slice(0, 1500));
+    let prepared;
+    try {
+      prepared = await server.prepareTransaction(tx);
+    } catch (e) {
+      const raw = e instanceof Error ? e.message : String(e);
+      throw new ContractApiError(simulationMessage(e), 409, raw.slice(0, 1500));
+    }
+    prepared.sign(admin);
+
+    const sent = await server.sendTransaction(prepared);
+    if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
+      // Lo más común es txBadSeq (otra llamada usó la misma secuencia).
+      if (attempt < 4) {
+        await new Promise((r) => setTimeout(r, 1500 * attempt));
+        continue;
+      }
+      throw new ContractApiError("La red rechazó la transacción.", 502, sent.status);
+    }
+
+    const result = await server.pollTransaction(sent.hash, { attempts: 30 });
+    if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS)
+      throw new ContractApiError(`La transacción no se confirmó (${result.status}).`, 502);
+    return {
+      transactionHash: sent.hash,
+      returnValue: "returnValue" in result ? result.returnValue : undefined,
+    };
   }
-  prepared.sign(admin);
-
-  const sent = await server.sendTransaction(prepared);
-  if (sent.status === "ERROR")
-    throw new ContractApiError(
-      "La red rechazó la transacción.",
-      502,
-      sent.errorResult?.toXDR("base64"),
-    );
-
-  const result = await server.pollTransaction(sent.hash, { attempts: 30 });
-  if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS)
-    throw new ContractApiError(`La transacción no se confirmó (${result.status}).`, 502);
-  return {
-    transactionHash: sent.hash,
-    returnValue: "returnValue" in result ? result.returnValue : undefined,
-  };
 }
 
 const CONTRACT_ERRORS: Record<number, string> = {
