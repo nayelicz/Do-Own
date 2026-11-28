@@ -16,17 +16,27 @@ Do-Own tiene un contrato Soroban propio (`contracts/do-own`) desplegado en **Ste
 | Prueba previa en testnet | https://stellar.expert/explorer/testnet/contract/CDITZRLHGNINP4TKALHU5IO65G2HAX32VIIIXNZNSYPIOPR7IZUDRGNB |
 | App en producción | https://do-own.vercel.app |
 
+## Las 5 invocaciones en mainnet
+
+| # | Función | Transacción |
+|---|---|---|
+| 1 | `registrar` | https://stellar.expert/explorer/public/tx/a084a69fb89ba458afe6216b4aafd9135d532276ac59eedcf8114f427fe8964b |
+| 2 | `anclar_registro` | https://stellar.expert/explorer/public/tx/e628f7dc1c99755884ab8e39681001d0b3f4872bfeed59a959bd26558afc72f3 |
+| 3 | `reclamar_recompensa` | https://stellar.expert/explorer/public/tx/d7f215776389c98b69c776711b559752d0b8f148664bbf7302d06a977a0a13b2 |
+| 4 | `completar_leccion` | https://stellar.expert/explorer/public/tx/13d68e5564b858a890179c2493b7ba561b277438fe865a39c9489322f2fbd419 |
+| 5 | `sellar_semana` | https://stellar.expert/explorer/public/tx/b77fc46b6fba627756ddc046cda5c532f4cb35f43b08188eb34b81236195e0a8 |
+
 ## Las 5 funciones y dónde las usa el frontend
 
 Cada función se ejecuta desde una acción real de la persona en la app. El navegador no firma nada: llama a `POST /api/contrato` y el servidor de Do-Own firma con la cuenta administradora del contrato. La persona se identifica con su cuenta Stellar.
 
 | # | Función | Pantalla (ruta) | Qué hace la persona | Archivo y llamada | Transacción en mainnet |
 |---|---|---|---|---|---|
-| 1 | `registrar(usuario)` | Bienvenida (`/bienvenida`) y Mi cuenta (`/cuenta`) | Escribe su nombre y entra a la app; se activa su cuenta | `providers/wallet-provider.tsx` → `ensureAccount()` → `runContract(key, "registrar")` | [Historial del contrato](https://stellar.expert/explorer/public/contract/CCRUD3PENCDGOG5H5EGHMRW4JO56Z4LJL6WJQZ75CFZTZLLUS6SFOR6E) |
-| 2 | `anclar_registro(usuario, hash)` | Registra tu decisión (`/registro`) | Guarda un gasto con su emoción | `components/features/register-screen.tsx` → `anchorDecision(id, contenido)` | [Historial del contrato](https://stellar.expert/explorer/public/contract/CCRUD3PENCDGOG5H5EGHMRW4JO56Z4LJL6WJQZ75CFZTZLLUS6SFOR6E) |
-| 3 | `reclamar_recompensa(usuario, id, monto)` | Recompensa (`/recompensa`) y Mis recompensas (`/mis-recompensas`) | Toca **Reclamar** en una recompensa disponible | `providers/wallet-provider.tsx` → `claim(rewardId)` | [Historial del contrato](https://stellar.expert/explorer/public/contract/CCRUD3PENCDGOG5H5EGHMRW4JO56Z4LJL6WJQZ75CFZTZLLUS6SFOR6E) |
-| 4 | `completar_leccion(usuario, leccion)` | Aprender (`/aprender`) | Termina la microlección con las respuestas correctas | `components/features/learn-screen.tsx` → `finishLesson()` → `completeLessonOnContract(lesson.id)` | [Historial del contrato](https://stellar.expert/explorer/public/contract/CCRUD3PENCDGOG5H5EGHMRW4JO56Z4LJL6WJQZ75CFZTZLLUS6SFOR6E) |
-| 5 | `sellar_semana(usuario, semana, raiz)` | Comprobante (`/comprobante`) | Toca **Sellar mi semana** | `providers/wallet-provider.tsx` → `sealWeek(records)` | [Historial del contrato](https://stellar.expert/explorer/public/contract/CCRUD3PENCDGOG5H5EGHMRW4JO56Z4LJL6WJQZ75CFZTZLLUS6SFOR6E) |
+| 1 | `registrar(usuario)` | Bienvenida (`/bienvenida`) y Mi cuenta (`/cuenta`) | Escribe su nombre y entra a la app; se activa su cuenta | `providers/wallet-provider.tsx` → `ensureAccount()` → `runContract(key, "registrar")` | [a084a69f…](https://stellar.expert/explorer/public/tx/a084a69fb89ba458afe6216b4aafd9135d532276ac59eedcf8114f427fe8964b) |
+| 2 | `anclar_registro(usuario, hash)` | Registra tu decisión (`/registro`) | Guarda un gasto con su emoción | `components/features/register-screen.tsx` → `anchorDecision(id, contenido)` | [e628f7dc…](https://stellar.expert/explorer/public/tx/e628f7dc1c99755884ab8e39681001d0b3f4872bfeed59a959bd26558afc72f3) |
+| 3 | `reclamar_recompensa(usuario, id, monto)` | Recompensa (`/recompensa`) y Mis recompensas (`/mis-recompensas`) | Toca **Reclamar** en una recompensa disponible | `providers/wallet-provider.tsx` → `claim(rewardId)` | [d7f21577…](https://stellar.expert/explorer/public/tx/d7f215776389c98b69c776711b559752d0b8f148664bbf7302d06a977a0a13b2) |
+| 4 | `completar_leccion(usuario, leccion)` | Aprender (`/aprender`) | Termina la microlección con las respuestas correctas | `components/features/learn-screen.tsx` → `finishLesson()` → `completeLessonOnContract(lesson.id)` | [13d68e55…](https://stellar.expert/explorer/public/tx/13d68e5564b858a890179c2493b7ba561b277438fe865a39c9489322f2fbd419) |
+| 5 | `sellar_semana(usuario, semana, raiz)` | Comprobante (`/comprobante`) | Toca **Sellar mi semana** | `providers/wallet-provider.tsx` → `sealWeek(records)` | [b77fc46b…](https://stellar.expert/explorer/public/tx/b77fc46b6fba627756ddc046cda5c532f4cb35f43b08188eb34b81236195e0a8) |
 
 Todas las llamadas quedan listadas en **Mi cuenta → Contrato Do-Own**, cada una con su enlace a stellar.expert (`components/features/contract-activity.tsx`).
 
