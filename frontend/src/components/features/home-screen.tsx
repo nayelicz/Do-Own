@@ -26,6 +26,7 @@ import { useDemo } from "@/providers/demo-provider";
 import { useAvatar } from "@/providers/avatar-provider";
 import type { DailyAction, DecisionRecord } from "@/types/do-own";
 import { decisionDate } from "@/lib/decision-summary";
+import { Marquee } from "@/components/ui/marquee";
 
 const actions = [
   {
@@ -64,6 +65,15 @@ export function HomeScreen() {
   const completed = data.completedActions.length;
   return (
     <main id="contenido" className="page home-page">
+      <Marquee
+        items={[
+          "Observa tus gastos",
+          "Conecta con tu emoción",
+          "Aprende algo nuevo",
+          "Celebra tu racha",
+          "Gana DOWN",
+        ]}
+      />
       <div className="desktop-page-heading">
         <span className="eyebrow">TU BIENESTAR, DÍA A DÍA</span>
         <p className="desktop-title">Un pequeño paso hoy.</p>

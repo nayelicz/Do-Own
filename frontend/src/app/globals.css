@@ -4809,3 +4809,32 @@ button:disabled {
   gap: 4px;
   color: #4b4565;
 }
+
+/* ---- Cinta animada (components/ui/marquee.tsx) ---- */
+.marquee {
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--primary);
+  margin-bottom: 20px;
+  /* Difumina los bordes para que el texto entre y salga suave. */
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+}
+.marquee-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 0 10px 18px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.marquee-star {
+  color: #fde047;
+}
