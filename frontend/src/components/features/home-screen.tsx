@@ -74,6 +74,7 @@ export function HomeScreen() {
           "Gana DOWN",
         ]}
         pausa={5}
+        duration={12}
       />
       <div className="desktop-page-heading">
         <span className="eyebrow">TU BIENESTAR, DÍA A DÍA</span>
